@@ -1,44 +1,61 @@
-The Cell Broadband Engine
+# SPEak-to-me!
+This repo outlines the journey of a side-channel-attack on the Cell Broadband Engine SPE embedded rom.
+
+## The Cell Broadband Engine
 
 The Cell Broadband Engine (CBE) was designed by the STI alliance — Sony, Toshiba, IBM — in the mid-2000s, and is best known as the heart of the PlayStation 3 (Toshiba also shipped it into TVs and blades, IBM into the Roadrunner supercomputer). It's a heterogeneous MPSoC on one die: a single PPE (a dual-threaded 64-bit PowerPC core with AltiVec-style VMX, ~3.2 GHz in the PS3) for the general-purpose/control-plane role, plus 8 SPEs — Synergistic Processor Elements — hanging off the Element Interconnect Bus (EIB, ~200 GB/s aggregate), alongside the XDR memory controller and the FlexIO links (one of which goes to the RSX GPU).
 
-SPE anatomy. Each SPE is deliberately independent from other processor components. It contains:
+Each SPE is deliberately independent from other processor components. It contains:
 
 - an SPU core: a 128-bit SIMD RISC machine with 128 registers, each 128 bits wide (four 32-bit lanes) — no cache, no MMU, no floating-point exception model;
-- a 256 KB Local Store (LS) — private, directly addressed memory that is the only thing the SPU can execute from or load/store to;
+- a 256 KB Local Store (LS) — private, directly addressed memory that is the only thing the SPU can execute from or directly load/store to;
 - an MFC (Memory Flow Controller) that moves data between the LS and main memory by DMA, on the SPU's behalf but asynchronously;
-- a small channel interface — mailbox and signal registers for command/status communication with the PPE and other cores.
+- a small channel interface — a bunch of signal registers for command/status communication with the PPE and other cores.
 
-Why the SPE design is the root of PS3 boot security.
+## Why the SPE design is the root of PS3 security
 
-As you may already know, the key is a facility called "isolation mode". When an SPU is running in an isolated state its operation cannot be observed or modified by the other CPU cores. The LS is physically detached from the rest of the system and only a small portion of it (0x2000 bytes on the PS3) stays accessible to allow for intercomunication (DMA transfers and custom signals).
-On the PS3 isolation mode is used to run 2 main binaries stored on the flash memory: lv0ldr and metldr.
+As you may already know, the root of it is a facility called "isolation mode". When an SPU is running in an isolated state its operation cannot be observed or modified by the other CPU cores. The LS is physically detached from the rest of the system and only a small portion of it (0x2000 bytes on the PS3) stays accessible to allow for intercomunication (DMA transfers and custom signals).
+On the PS3, the isolation mode is used to run 2 main binaries stored on the flash memory: lv0ldr and metldr.
 - lv0ldr (or first bootloader) is the very first code that runs on powerOn. It initializes IOIF bus, bootstrap XDR memory, then decrypt/verify/loads lv0 (or 2nd bootloader), starting effectivly the PPE thread 0 for the first time.
 - metldr (or asecure_loader) is a loader for encrypted SPU modules. It also contains the eid_root_key, perconsole material used to encrypt/decrypt individual data found on flash.
+
+## Once upon a time...
 
 Both binaries have been hacked many years ago (2012 and before) exposing the secrets they hold, encryption keys that eventually have lead to the complete and permanent compromise of the PS3 architecture.
 For 14 years hackers have wondered about how isolated binares were actually decrypted and loaded into the SPU... until now.
 
-Recently someone discovered that each SPE has a small 0x400 bytes maskrom embedded in its circuitry, and prompty used a SEM to image it and extract its content.
-This turned up to be a bootstrap code for isolation load: what IBM explicitly calls "isolation load" and "isolation exit" functions.
-Sadly there were no keys there but it revelead how the encrypted binary is fetched into the LS, decrypted and verified.
-That's great but hackers wants keys...
+Recently someone discovered that each SPE has a small 0x400 bytes maskrom embedded in its circuitry, and took the effort to use a SEM to image it and extract its content, gifting it to the public.
+Such ROM turned up to contain a bootstrap code for isolation load: what IBM explicitly calls "isolation load" and "isolation exit" functions in its public documents.
+Sadly there were no keys there but it revelead how the encrypted binary is fetched into the LS, decrypted and verified for authenticity.
 
-For quite some time we have wondered about the possibility of glitching the processor during the isolation load phase to see if we could somehow extract sush material.
+## The SPE rom code
+
+The rom dump is public now, if you haven't checked it out please do. It consists in handwritten self-modifying assembly code tightly squeezed into only 0x400 bytes. Somebody defined it as "the most fascinating code I ever saw". So props to IBM/Sony engineers for that!
+When a SPU isolation request is issued by the PPE the ROM is copied at 0x0 of the SPU LS and executed.
+What the code does is quite simple and can be summarized like so:
+At first it reads the rd_machstat SPU channel to understand if an isolation load or isolation exit was issued.
+If the isolation load path is taken, the rom reads signotify 1/2 channels to get the memory address of the SPU encrypted binary to load, fetches its header, then gets the rootkey material from SPU channel 66, and use that to generate a secondary key against the header. Such key is used to decrypt and verify the rest of the body. The decrypted SPU binary will be stored at 0x400, but before executing it a cleanup routine is called, all 128 SPU register are wiped clean as well as the LS.
+The isolation exit path jumps straight to the same cleanup routine, then signals the underneath hardware logic that the SPU is ready to go back to a non-isolated state by writing 0 to undocumented channel 64.
+At this point we have figured how the algorithm works and how the SPU binaries are decrypted.
+That's great, but hackers want keys...
+
+## A glitching journey
+
+For quite some time we have wondered about the possibility of glitching the processor during the isolation load phase to see if we could somehow extract juicy material.
+Glitching the CPU clock was out of scope, too many difficulties involved, and I don't have the adeguate equipement. Voltage glitching seemed a much feasible approach.
 
 So I started experimenting. Wired up a Chip Whisperer I had laying around directly on the VCC side of capacitors under the Cell.
-Many obstacles came to my mind such as: how the hell I'm gonna glitch a cpu running at 3.2Ghz? How to make the glitch lands on the isolation load fucntion without messing up all the other logic in the cpu? Glitching a simple microcontroller is one thing, glitching a full grown 9 cores CPU is another.
+Many obstacles came to my mind such as: how the hell I'm gonna glitch a CPU running at 3.2Ghz? How to make the glitch land on the isolation load function without messing up all the other logic inside the CPU? Glitching a simple microcontroller is one thing, glitching a full grown 9 cores beast is another one.
 
-Luckily, knowledge from the past came in handy. Cell processor doesn't start at 3.2Ghz on boot. Its default reference clock is 400Mhz which gets multiplied by PLL only during lv0 execution, and guess what? We can already encrypt and sign our custom lv0 code.
+Luckily, knowledge from the past came in handy. Cell processor doesn't start at 3.2Ghz at boot. Its default reference clock is 400Mhz which gets later multiplied by PLL during lv0 execution, and guess what? Since lv0ldr was dumped more than a decaded ago, we can already encrypt and sign our custom lv0 code.
 
-But the CELL has big fat capacitors all around. The glitch definitely will not reach the cpu internal logic.
-Luckily some ppl have reverse engineered syscon and discovered that the ps3 can actually be overvolted / undervolted.
+But the CELL has big fat capacitors all around. They would fight like hell to keep the VCC line stable, the glitch definitely will not reach the CPU internal logic.
+Luckily some ppl have reverse engineered the PS3 syscon and discovered that the CPU can actually be overvolted / undervolted easily.
 
-What If I can undervolt to the point where it still boots but it becomes slightly instable? That would be perfect because the glitch could be the coup de grace in an already unstable system.
+What If I can undervolt it to the point where it still boots but it becomes slightly unstable? That would be perfect because the glitch could be the coup de grace for an already unstable system.
 
-I hooked up some code that simply load isolation in a loop and started experimenting with glitches of various length and spots.
-
-After studying the spu rom code, I found some interesting aspectes that would make good glitch candidates.
+I hooked up some code that replace lv0, which simply loads isolation in a loop and started experimenting with glitches of various length in different spots.
+After studying the spu rom code, I found some interesting aspects that would make good glitch candidates.
 
 When the rom runs as "isolation load" it gets aes key material from spu ch66, then it fetches the encrypted binary header and use its metadata to generate a secondary key, this key will be used to decrypt the actual body. After the body is decrypted and verified the rom clears all spu registers and zeroes the unused part of the LS. This way when the execution pass to the isolated binary, this won't see any residue of the rom operations, destroying all hopes of recovering keys.
 
