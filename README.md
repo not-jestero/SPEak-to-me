@@ -158,7 +158,9 @@ If you have a console bundled with metldr1 (min version pre 3.60) you'll also ne
 
 Find a VCC spot as close as possible as the CELL die, solder a coax cable and connect it to the ChipWhisperer glitch port. Keep the wire short, less than 10cm
 Here are some examples:
-image 1 image 2
+
+<img src="images/solder1.png" width=150>
+<img src="images/solder2.png" width=150>
 
 Tap the CW TIO04 pin to the SB uart TX line. Also connect GND to the PS3.
 
