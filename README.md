@@ -141,7 +141,7 @@ I hooked up some PPE code to handle the SPU Mailbox transfer and eventually I wa
 
 # The tools
 
-I'm releasing is the necessary stuff to replicate the exploit yourself.  
+I'm releasing the necessary stuff to replicate the exploit yourself.  
 This is designed for ChipWishperer lite only. With some effort it can be ported to less expensive hardware like PICOGlitcher or a custom microcontroller + crowbar circuitry. At the moment some ppl are working on it but it will take some time.
 
 - ch66_exploit contains a lv0 replacement that handles the PPE side.
