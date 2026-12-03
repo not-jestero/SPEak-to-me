@@ -54,6 +54,8 @@ Glitching the CPU clock was out of scope, too many difficulties involved, and I 
 So I started experimenting. Wired up a Chip whisperer lite I had laying around directly on the VCC side of capacitors under the Cell.
 Many obstacles came to my mind such as: how the hell I'm gonna glitch a CPU running at 3.2Ghz? How to make the glitch land on the isolation load function without messing up all the other logic inside the CPU? Glitching a simple microcontroller is one thing, glitching a full grown 9 cores beast is another one.
 
+<img src="images/CW-wiredup.jpeg" width=300>
+
 Luckily, knowledge from the past came in handy. Cell processor doesn't start at 3.2Ghz at boot. Its default reference clock is 400Mhz which gets later multiplied by PLL during lv0 execution, and guess what? Since lv0ldr was dumped more than a decaded ago, we can already encrypt and sign our custom lv0 code.
 
 But the CELL has big fat capacitors all around. They would fight like hell to keep the VCC line stable, the glitch definitely will not reach the CPU internal logic.
@@ -74,16 +76,23 @@ The idea was to load isolation feeding an invalid binary, let it fail. Then call
 This ideally works because SPU doesn't reset its internal state when stopped and restarted manually. Leftover material has to be explicitly cleared, in this case by the isolation exit function.
 
 I hooked it up. After some tries I was left with the LS filled with 0x0102031415161718191a1b1c1d1e1f. Something was happening!
+
+![LS_01](images/LS_01.png)
+
 But what was that? After a while someone rightfully pointed out that this could be r9 content leftover from the rom execution.
-A quick look at the ROM code revelaed that r9 is the register of choice in the LS clear loop. But r9 should have been 0. 
+A quick look at the ROM code revelaed that r9 is the register of choice in the LS clear loop. But r9 should have been 0. Instead it kept the value of 0x0102031415161718191a1b1c1d1e1f which is set near the start of the ROM code.
+
+![LS_cleanup_routine](images/LS_cleanup_routine.png)
 
 That would mean one thing only.
 
 The ROM cleanup code was skipping at some point leaving most of the registers intact.
-The SPU is now in a non-isolated state now and I could run my own non-isolated code and dump all registers out. Registers aren't cleared on SPE stop remember?
+When the isolation exit function ends, the SPU is left in a non-isolated state and I could run my own non-isolated code and dump all registers out. Registers aren't cleared on SPE stop remember?
 
-Well that worked perfectly and I was left with a full leftover dump of the SPU registers.
-<image>
+Well that worked perfectly and I was left with a full dump of the SPU registers containg leftover from just before the cleanup loop.
+
+![regs_dump](images/regs_dump.png)
+
 Register r7 was interesting because as said it contains the last round key for the AES key expansion of the secondary key (used to decrypt the binary body). 
 AES key expansion is trivial algorithm, each round can be computed backwards leading to the original secondary key!
 
@@ -91,15 +100,15 @@ The strategy was to load metldr wiith valid header but corrupted body, let it fa
 Repeat the same for lv0ldr. That would give me both secondary AES key.
 At this point I could decrypt lv0ldr and metldr on my PC. Because of how the algorithm works it was also possible to encrypt my own code and calculate a new MAC signature.
 
+![lv0ldr_dec_aux](images/lv0ldr_dec_aux.png)
+
 That was a great achievment. But there was a little voice inside telling myself that it wasn't over yet, I needed to get ch66 key material, for the sake of completeness.
 
 But how to do that? The previous technique can't work since ch66 key is far gone from the SPU registers when the rom load fails and stops.
 What If I could stop the isolation load function myself after some specific time, targeting the sweet spot when ch66 key is still in registers r15 and r6?
 After an infinite number of tries that worked up and I was able to dump such registers!
 
-
-
-The technique wasn't ideal though, stopping the isolation load function at the right moment requires a lot of trial and error work. Also, the glitch pulse jitter doesn't help, contributing to a not very good repeatability.
+The technique wasn't ideal though, stopping the isolation load function at the right moment requires a lot of trial and error work. Also, the glitch pulse jitter doesn't help, contributing to a very poor repeatability.
 
 # A better approach?
 
@@ -112,13 +121,20 @@ Exploring different glitch spots in time something happened. SPU stopped with 0x
 But why was that happening??
 I started again inspecting the rom code and I found the probable cause.
 Normally, the loop at 0x114 copies the binary header from 0x3ffc0 to 0x400, 0x10 bytes at a time.
-<image>
+
+![0x114_loop](images/0x114_loop.png)
+
 Somehow the r88 register was zeroed by the glitch, leading to a infinite loop of copies of the rom from 0x0 to 0x440.
 At some point, when the loop reaches 0x3ffff, it wraps around at 0x0 (memory is a donut right?) eventually overwriting itself at 0x114, leading to an another infinite loop doing nothing.
 Experimentation in SPU emulator lead to the same conclusion.
+
+![0x114_gdb](images/0x114_gdb.png)
 
 Wait a second... The glitched copy loop writes at every address the data from 0x440 bytes before. This means that when 0x114 is overwritten the actual data comes from 0x3FCC0!
 That's exactly in the open area of the LS!
 If I can write my own instructions to that address from the PPE fast enough during the copy loop, I could get code execution on the isolation load function at the best possible moment, the rootkey hasn't been read from ch66 yet.
 
 An overwrite of 0x8 bytes is enough to issue a rdch $3, ch27; jmp $3. This waits for the PPE to copy a ch66 dumper shellcode somewhere to the shared LS and write its address to the SPE Mailbox register.
+
+![glitch_success](images/glitch_success.png)
+
