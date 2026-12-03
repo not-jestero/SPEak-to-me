@@ -1,4 +1,4 @@
-# SPEak-to-me!
+# SPEak-to-me
 This repo outlines the journey of a side-channel-attack on the Cell Broadband Engine SPE embedded rom.
 
 ## The Cell Broadband Engine
@@ -99,7 +99,7 @@ After an infinite number of tries that worked up and I was able to dump such reg
 
 
 
-The technique wasn't ideal though, the glitch pulse jitter made this an immensely hard task, not very repeatable also.
+The technique wasn't ideal though, stopping the isolation load function at the right moment requires a lot of trial and error work. Also, the glitch pulse jitter doesn't help, contributing to a not very good repeatability.
 
 # A better approach?
 
@@ -119,6 +119,6 @@ Experimentation in SPU emulator lead to the same conclusion.
 
 Wait a second... The glitched copy loop writes at every address the data from 0x440 bytes before. This means that when 0x114 is overwritten the actual data comes from 0x3FCC0!
 That's exactly in the open area of the LS!
-This means that If I can write my own instructions to that address from the PPE fast enough during the copy loop, I could get code execution on the isolation load function at the best possible moment, the rootkey hasn't been read from ch66 yet.
+If I can write my own instructions to that address from the PPE fast enough during the copy loop, I could get code execution on the isolation load function at the best possible moment, the rootkey hasn't been read from ch66 yet.
 
 An overwrite of 0x8 bytes is enough to issue a rdch $3, ch27; jmp $3. This waits for the PPE to copy a ch66 dumper shellcode somewhere to the shared LS and write its address to the SPE Mailbox register.
