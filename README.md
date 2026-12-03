@@ -134,7 +134,54 @@ Wait a second... The glitched copy loop writes at every address the data from 0x
 That's exactly in the open area of the LS!
 If I can write my own instructions to that address from the PPE fast enough during the copy loop, I could get code execution on the isolation load function at the best possible moment, the rootkey hasn't been read from ch66 yet.
 
-An overwrite of 0x8 bytes is enough to issue a rdch $3, ch27; jmp $3. This waits for the PPE to copy a ch66 dumper shellcode somewhere to the shared LS and write its address to the SPE Mailbox register.
+An overwrite of 0x8 bytes is enough to issue a rdch $3, ch27; jmp $3. This waits for the PPE to copy a ch66 dumper shellcode somewhere to the shared LS and write its address to the SPE Mailbox register.  
+I hooked up some PPE code to handle the SPU Mailbox transfer and eventually I was left with such rootkey material.
 
 ![glitch_success](images/glitch_success.png)
 
+# The tools
+
+I'm releasing is the necessary stuff to replicate the exploit yourself.  
+This is designed for ChipWishperer lite only. With some effort it can be ported to less expensive hardware like PICOGlitcher or a custom microcontroller + crowbar circuitry. At the moment some ppl are working on it but it will take some time.
+
+- ch66_exploit contains a lv0 replacement that handles the PPE side.
+- ch66_glitch_exploit.py is the PC side script which handles the ChipWhisperer glitch.
+- ch66_stageX.self is a precompiled PS3 side of the exploit designed to work with aomsin2526's BadWDSD setup.
+- spuencdec is a tool to decrypt / encrypt isolated binaries with the ch66 rootkey
+
+## Instructions
+
+Setting this up will require some knowledge of the PS3 and tools that are already publicly available. I'm expecting you already have those so I will be annoingly brief.
+
+You need a PS3 with syscon & southbridge uart access.
+If you have a console bundled with metldr1 (min version pre 3.60) you'll also need a NOR flasher installed.
+
+Find a VCC spot as close as possible as the CELL die, solder a coax cable and connect it to the ChipWhisperer glitch port. Keep the wire short, less than 10cm
+Here are some examples:
+image 1 image 2
+
+Tap the CW TIO04 pin to the SB uart TX line. Also connect GND to the PS3.
+
+Compile the lv0 replacement, encrpyt/sign it with scetool and flash it.
+Boot the console and verify that it's actually executing, you'll see data on the SB uart.
+
+At this point you should have both uarts and ChipWhisperer connected to your PC.
+Authenticate to PS3 Syscon and downvolt your CELL.
+This can be done by issuing the 'w 50 XX' command where XX is the voltage setting. (You should check the appropriate table according to your syscon).
+The point here is to find the minimun value at which the PS3 still boots. You'll have to find it yourself because each console is different and will tolerate different voltages.
+You should also issue the 'w 20 FF' command which disables syscon nvm checksum. This way you don't have to patch it everytime you make a change.
+To restore default CELL voltage use 'w 50 FF'.
+
+When you found your ideal glitch voltage boot the PS3 and from the SB uart select a SPE number. That will be the target for the glitch.  
+Close your SB terminal emulator and launch the python script.
+The "--repeat" parameter is the only meaningfull one, it sets the lenght of the crowbar pulse.
+I found that values between 150 and 200 yields good results but it really depends on numerous factors as: the SPE number, your CELL architecture and where you soldered the glitch wire.
+The glitch pulse doesn't reach each SPE circuitry with the same strength so you'll encounter many variations.
+
+The script should handle if the SB uart dies or the console crashes but that's not guaranteed everytime.
+If that happens, powercycle your PS3 and try again. Also try different SPEs.
+In my tests I got good repeatability, so if everyting was setup properly the exploit should succeed very soon.
+
+If you have a metldr.2 console, you can't sign your own lv0. In that case a different approach is used.
+You need to install BadWDSD modchip and from the xmb flash the stageX.self provided. (do not install qcfw!).
+Once done, the modchip will boot the exploit code instead of lv0. Every other step is basically the same.
