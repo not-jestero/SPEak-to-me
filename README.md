@@ -75,12 +75,12 @@ After a while experimenting with a spu emulator I discovered that in such case s
 The idea was to load isolation feeding an invalid binary, let it fail. Then call isolation exit and suddenly apply the glitch. My hope was that the cleanup routine would get skipped somehow, leaving the spu in an non-isolated state but with registers and LS intact.
 This ideally works because SPU doesn't reset its internal state when stopped and restarted manually. Leftover material has to be explicitly cleared, in this case by the isolation exit function.
 
-I hooked it up. After some tries I was left with the LS filled with 0x0102031415161718191a1b1c1d1e1f. Something was happening!
+I hooked it up. After some tries I was left with the LS filled with 0x1415161718191a1b1c1d1e1f00010203. Something was happening!
 
 ![LS_01](images/LS_01.png)
 
 But what was that? After a while someone rightfully pointed out that this could be r9 content leftover from the rom execution.
-A quick look at the ROM code revelaed that r9 is the register of choice in the LS clear loop. But r9 should have been 0. Instead it kept the value of 0x0102031415161718191a1b1c1d1e1f which is set near the start of the ROM code.
+A quick look at the ROM code revelaed that r9 is the register of choice in the LS clear loop. But r9 should have been 0. Instead it kept the value of 0x1415161718191a1b1c1d1e1f00010203 which is set near the start of the ROM code.
 
 ![LS_cleanup_routine](images/LS_cleanup_routine.png)
 
