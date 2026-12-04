@@ -153,37 +153,64 @@ This is designed for ChipWishperer lite only. With some effort it can be ported 
 
 Setting this up will require some knowledge of the PS3 and tools that are already publicly available. I'm expecting you already have those so I will be annoingly brief.
 
-You need a PS3 with syscon & southbridge uart access.
-If you have a console bundled with metldr1 (min version pre 3.60) you'll also need a NOR flasher installed.
+### Requirements
 
+- A PS3
+- Syscon and Southbridge UART access
+  - See the [DevWiki](https://www.psdevwiki.com/ps3) for pinouts
+- ChipWhisperer Lite (or equivalent)
+
+Verify the [minimum software version](https://consolemods.org/wiki/PS3:MinVerChk) for your PS3.
+
+For consoles with minver < 3.60:
+
+- NOR Flasher
+  - [norway](https://github.com/hjudges/NORway) is often used in the PS3 scene
+
+For consoles with minver >= 3.60:
+
+- [BadWDSD](https://github.com/aomsin2526/BadWDSD) modchip installed
+  - **DO NOT INSTALL QCFW**, this project uses a custom payload instead
+
+## Rough Steps
+### Solder the glitching wire
 Find a VCC spot as close as possible as the CELL die, solder a coax cable and connect it to the ChipWhisperer glitch port. Keep the wire short, less than 10cm
 Here are some examples:
 
 <img src="images/solder1.png" width=150>
 <img src="images/solder2.png" width=150>
 
+### Connect the glitcher to SB UART
 Tap the CW TIO04 pin to the SB uart TX line. Also connect GND to the PS3.
 
+### Flash the LV0 replacement and verify it works
+#### minver < 3.60
 Compile the lv0 replacement, encrpyt/sign it with scetool and flash it.
 Boot the console and verify that it's actually executing, you'll see data on the SB uart.
 
+#### minver >= 3.60
+If you have a metldr.2 console, you can't sign your own lv0. In that case a different approach is used.
+You need to install BadWDSD modchip and from the xmb flash the stageX.self provided. (do not install qcfw!).
+Once done, the modchip will boot the exploit code instead of lv0. Every other step is basically the same.
+
 At this point you should have both uarts and ChipWhisperer connected to your PC.
+
+### Undervolt the CELL
+**Back up your Syscon EEPROM first**. Use the <a href="https://www.psdevwiki.com/ps3/Talk:SC_Communication#The_easy_peasy_lemon_squeasy_way_(UART)_(CXR/CXRF/SW)">appropriate script from here</a>.
 Authenticate to PS3 Syscon and downvolt your CELL.
-This can be done by issuing the 'w 50 XX' command where XX is the voltage setting. (You should check the appropriate table according to your syscon).
-The point here is to find the minimun value at which the PS3 still boots. You'll have to find it yourself because each console is different and will tolerate different voltages.
+This can be done by issuing the 'w 50 XX' command where XX is the voltage setting. (You should check the [appropriate table](https://www.psdevwiki.com/ps3/index.php?title=Voltage_Modification) according to your syscon).
+The point here is to find the minimum value at which the PS3 still boots. You'll have to find it yourself because each console is different and will tolerate different voltages. The voltage is good if lv0 boots, but lv1 does not.
 You should also issue the 'w 20 FF' command which disables syscon nvm checksum. This way you don't have to patch it everytime you make a change.
 To restore default CELL voltage use 'w 50 FF'.
 
+### Run the glitch
 When you found your ideal glitch voltage boot the PS3 and from the SB uart select a SPE number. That will be the target for the glitch.  
 Close your SB terminal emulator and launch the python script.
 The "--repeat" parameter is the only meaningfull one, it sets the lenght of the crowbar pulse.
 I found that values between 150 and 200 yields good results but it really depends on numerous factors as: the SPE number, your CELL architecture and where you soldered the glitch wire.
-The glitch pulse doesn't reach each SPE circuitry with the same strength so you'll encounter many variations.
+The glitch pulse doesn't reach each SPE circuitry with the same strength so you'll find different responses to the glitch from each of them.
 
 The script should handle if the SB uart dies or the console crashes but that's not guaranteed everytime.
 If that happens, powercycle your PS3 and try again. Also try different SPEs.
 In my tests I got good repeatability, so if everyting was setup properly the exploit should succeed very soon.
 
-If you have a metldr.2 console, you can't sign your own lv0. In that case a different approach is used.
-You need to install BadWDSD modchip and from the xmb flash the stageX.self provided. (do not install qcfw!).
-Once done, the modchip will boot the exploit code instead of lv0. Every other step is basically the same.
