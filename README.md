@@ -150,10 +150,10 @@ I hooked up some PPE code to handle the SPU Mailbox transfer and eventually I wa
 I'm releasing the necessary stuff to replicate the exploit yourself.  
 This is designed for ChipWishperer lite only. With some effort it can be ported to less expensive hardware like PICOGlitcher or a custom microcontroller + crowbar circuitry. At the moment some ppl are working on it but it will take some time.
 
-- ch66_exploit contains a lv0 replacement that handles the PPE side.
-- ch66_glitch_exploit.py is the PC side script which handles the ChipWhisperer glitch.
-- ch66_stageX.self is a precompiled PS3 side of the exploit designed to work with aomsin2526's BadWDSD setup.
-- spuencdec is a tool to decrypt / encrypt isolated binaries with the ch66 rootkey
+- ch66_exploit_lvx contains a lv0 replacement that handles the PPE side.
+- ch66_exploit_glitch.py is the PC side script which handles the ChipWhisperer glitch.
+- ch66_exploit_stagex is a precompiled PS3 side of the exploit designed to work with aomsin2526's (kafuu) BadWDSD setup.
+- spu_encdec.c is a tool to decrypt/encrypt isolated binaries with the ch66 rootkey
 
 ## Instructions
 
