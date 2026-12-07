@@ -112,7 +112,13 @@ The technique wasn't ideal though, stopping the isolation load function at the r
 
 # A better approach?
 
-I started again without any solid clue on what to do, this time I decided to start targeting the isolation load with my glitch.
+Taking the same attack to a Slim PS3 running post-3.60 lv0ldr/metldr was an uphill battle from the start. Those binaries had remained uncracked because earlier vulnerabilities were patched, and pushing into unchartered territory meant dealing with constant crashes and unpredictable behavior. Even on the first test console, the glitch-based attack was notoriously finicky, with a painfully low success rate.
+
+The breakthrough came when a friend dug into IBM's public Cell documentation and spotted an interesting detail: the SPU uses ECC error correction on both memory and instruction fetches. According to the manual, Cell registers can disable memory ECC, though instruction-fetch ECC appears locked in.
+
+Adding that tweak to my code ahead of the attack changed everything — the success rate jumped sharply. Encouraged by the momentum, I pressed on, knowing the old approach still had plenty of rough edges. What I needed next was a cleaner, more reliable way to extract the ch66 key.
+
+So I started again without any solid clue on what to do, this time I decided to start targeting the isolation load with my glitch.
 The idea was to encrypt my own iso binary and make the ROM load it. SPU channel 66 is only readable during isolation load and the rom exits such state by writing 1 to channel 64 before passing execution to the binary. The hope was somehow to glitch during the ch64 write and hopefully skip it, then executing my own dumper code in an "isolation load" state.
 This sadly never worked out but after some time something unexpected popped up.
 
@@ -214,3 +220,6 @@ The script should handle if the SB uart dies or the console crashes but that's n
 If that happens, powercycle your PS3 and try again. Also try different SPEs.
 In my tests I got good repeatability, so if everyting was setup properly the exploit should succeed very soon.
 
+# Credits
+
+A huge thank-you goes out to all the friends whose invaluable contributions made this project possible. This marks the end of the PS3 era for me — a long journey that began 15 years ago. Special shoutouts to Zecoxao, MikeM64, Flatz, Naerwhert, Kafuu, John Doe, and everyone else I was lucky enough to share this passion with.
