@@ -15,31 +15,31 @@ Each SPE is deliberately independent from other processor components. It contain
 ## Why the SPE design is the root of PS3 security
 
 As you may already know, the root of it is a facility called "isolation mode". When an SPU is running in an isolated state its operation cannot be observed or modified by the other CPU cores. 
-The LS is physically detached from the rest of the system and only a small portion of it (0x2000 bytes on the PS3) stays accessible to allow for intercomunication (DMA transfers and custom signals).
+The LS is physically detached from the rest of the system and only a small portion of it (0x2000 bytes on the PS3) stays accessible to allow for intercommunication (DMA transfers and custom signals).
 On the PS3, the isolation mode is used to run 2 main binaries stored on the flash memory: lv0ldr and metldr.
-- lv0ldr (or first bootloader) is the very first code that runs on powerOn. It initializes IOIF bus, bootstrap XDR memory, then decrypt/verify/loads lv0 (or 2nd bootloader), starting effectivly the PPE thread 0 for the first time.
+- lv0ldr (or first bootloader) is the very first code that runs on powerOn. It initializes IOIF bus, bootstrap XDR memory, then decrypt/verify/loads lv0 (or 2nd bootloader), starting effectively the PPE thread 0 for the first time.
 - metldr (or asecure_loader) is a loader for encrypted SPU modules. It also contains the eid_root_key, perconsole material used to encrypt/decrypt individual data found on flash.
 Each Cell chip has its own per-console rootkey which is embedded in the fuses, for this reason each one has its own lv0ldr and metldr encrypted differently.
 
 ## Once upon a time...
 
 Both binaries have been hacked many years ago (2012 and before) exposing the secrets they hold, encryption keys that eventually have lead to the complete and permanent compromise of the PS3 architecture.
-For 14 years hackers have wondered about how isolated binares were actually decrypted and loaded into the SPU... until now.
+For 14 years hackers have wondered about how isolated binaries were actually decrypted and loaded into the SPU... until now.
 
 Recently someone discovered that each SPE has a small 0x400 bytes maskrom embedded in its circuitry, and took the effort to use a SEM to image it and extract its content, gifting it to the public.
 Such ROM turned up to contain a bootstrap code for isolation load: what IBM explicitly calls "isolation load" and "isolation exit" functions in its public documents.
-Sadly there were no keys there but it revelead how the encrypted binary is fetched into the LS, decrypted and verified for authenticity.
+Sadly there were no keys there but it revealed how the encrypted binary is fetched into the LS, decrypted and verified for authenticity.
 
 ## The SPE rom code
 
-The rom dump is public now, if you haven't checked it out please do. It consists in handwritten self-modifying assembly code tightly squeezed into only 0x400 bytes.
+The rom dump is public now, if you haven't checked it out please do. It consists of handwritten self-modifying assembly code tightly squeezed into only 0x400 bytes.
 Try for yourself to fit a full AES algorithm in there :) Somebody defined it as "the most fascinating code I ever saw". So props to IBM/Sony engineers for that!
 
 When a SPU isolation request is issued by the PPE the ROM is copied at 0x0 of the SPU LS and executed.
 What the code does is quite simple and can be summarized like so:
 
 At first it reads the rd_machstat SPU channel to understand if an isolation load or isolation exit was issued.
-If the isolation load path is taken, the rom reads signotify 1/2 channels to get the memory address of the SPU encrypted binary to load, fetches its header, then gets the rootkey material from SPU channel 66, and use that to generate a secondary key against the header. Such key is used to decrypt and verify the rest of the body. The decrypted SPU binary will be stored at 0x400, but before executing it a cleanup routine is called, all 128 SPU register are wiped clean as well as the LS.
+If the isolation load path is taken, the rom reads signotify 1/2 channels to get the memory address of the SPU encrypted binary to load, fetches its header, then gets the rootkey material from SPU channel 66, and uses that to generate a secondary key against the header. Such key is used to decrypt and verify the rest of the body. The decrypted SPU binary will be stored at 0x400, but before executing it a cleanup routine is called, all 128 SPU register are wiped clean as well as the LS.
 
 The isolation exit path jumps straight to the same cleanup routine, then signals the underneath hardware logic that the SPU is ready to go back to a non-isolated state by writing 0 to undocumented channel 64.
 
@@ -96,13 +96,13 @@ Well that worked perfectly and I was left with a full dump of the SPU registers 
 Register r7 was interesting because as said it contains the last round key for the AES key expansion of the secondary key (used to decrypt the binary body). 
 AES key expansion is trivial algorithm, each round can be computed backwards leading to the original secondary key!
 
-The strategy was to load metldr wiith valid header but corrupted body, let it fail. Then call isolation exit and glitch to hopefully skip the register cleanup code.
+The strategy was to load metldr with a valid header but corrupted body, let it fail. Then call isolation exit and glitch to hopefully skip the register cleanup code.
 Repeat the same for lv0ldr. That would give me both secondary AES key.
 At this point I could decrypt lv0ldr and metldr on my PC. Because of how the algorithm works it was also possible to encrypt my own code and calculate a new MAC signature.
 
 ![lv0ldr_dec_aux](images/lv0ldr_dec_aux.png)
 
-That was a great achievment. But there was a little voice inside telling myself that it wasn't over yet, I needed to get ch66 key material, for the sake of completeness.
+That was a great achievement. But there was a little voice inside telling myself that it wasn't over yet, I needed to get ch66 key material, for the sake of completeness.
 
 But how to do that? The previous technique can't work since ch66 key is far gone from the SPU registers when the rom load fails and stops.
 What If I could stop the isolation load function myself after some specific time, targeting the sweet spot when ch66 key is still in registers r15 and r6?
@@ -112,7 +112,7 @@ The technique wasn't ideal though, stopping the isolation load function at the r
 
 # A better approach?
 
-Taking the same attack to a Slim PS3 running post-3.60 lv0ldr/metldr was an uphill battle from the start. Those binaries had remained uncracked because earlier vulnerabilities were patched, and pushing into unchartered territory meant dealing with constant crashes and unpredictable behavior. Even on the first test console, the glitch-based attack was notoriously finicky, with a painfully low success rate.
+Taking the same attack to a Slim PS3 running post-3.60 lv0ldr/metldr was an uphill battle from the start. Those binaries had remained uncracked because earlier vulnerabilities were patched, and pushing into uncharted territory meant dealing with constant crashes and unpredictable behavior. Even on the first test console, the glitch-based attack was notoriously finicky, with a painfully low success rate.
 
 The breakthrough came when a friend dug into IBM's public Cell documentation and spotted an interesting detail: the SPU uses ECC error correction on both memory and instruction fetches. According to the manual, Cell registers can disable memory ECC, though instruction-fetch ECC appears locked in.
 
@@ -130,8 +130,8 @@ Normally, the loop at 0x114 copies the binary header from 0x3ffc0 to 0x400, 0x10
 
 ![0x114_loop](images/0x114_loop.png)
 
-Somehow the r88 register was zeroed by the glitch, leading to a infinite loop of copies of the rom from 0x0 to 0x440.
-At some point, when the loop reaches 0x3ffff, it wraps around at 0x0 (memory is a donut right?) eventually overwriting itself at 0x114, leading to an another infinite loop doing nothing.
+Somehow the r88 register was zeroed by the glitch, leading to an infinite loop of copies of the rom from 0x0 to 0x440.
+At some point, when the loop reaches 0x3ffff, it wraps around at 0x0 (memory is a donut right?) eventually overwriting itself at 0x114, leading to another infinite loop doing nothing.
 Experimentation in SPU emulator lead to the same conclusion.
 
 ![0x114_gdb](images/0x114_gdb.png)
@@ -140,7 +140,7 @@ Wait a second... The glitched copy loop writes at every address the data from 0x
 That's exactly in the open area of the LS!
 If I can write my own instructions to that address from the PPE fast enough during the copy loop, I could get code execution on the isolation load function at the best possible moment, the rootkey hasn't been read from ch66 yet.
 
-An overwrite of 0x8 bytes is enough to issue a rdch $3, ch27; jmp $3. This waits for the PPE to copy a ch66 dumper shellcode somewhere to the shared LS and write its address to the SPE Mailbox register.  
+An overwrite of 0x8 bytes is enough to issue a rdch $3, ch27; jmp $3. This waits for the PPE to copy a ch66 dumper shellcode somewhere in the shared LS and write its address to the SPE Mailbox register.  
 I hooked up some PPE code to handle the SPU Mailbox transfer and eventually I was left with such rootkey material.
 
 ![glitch_success](images/glitch_success.png)
@@ -148,7 +148,7 @@ I hooked up some PPE code to handle the SPU Mailbox transfer and eventually I wa
 # The tools
 
 I'm releasing the necessary stuff to replicate the exploit yourself.  
-This is designed for ChipWishperer lite only. With some effort it can be ported to less expensive hardware like PICOGlitcher or a custom microcontroller + crowbar circuitry. At the moment some ppl are working on it but it will take some time.
+This is designed for ChipWhisperer Lite only. With some effort it can be ported to less expensive hardware like PICOGlitcher or a custom microcontroller + crowbar circuitry. At the moment some people are working on it but it will take some time.
 
 - ch66_exploit_lvx contains a lv0 replacement that handles the PPE side.
 - ch66_exploit_glitch.py is the PC side script which handles the ChipWhisperer glitch.
@@ -157,7 +157,7 @@ This is designed for ChipWishperer lite only. With some effort it can be ported 
 
 ## Instructions
 
-Setting this up will require some knowledge of the PS3 and tools that are already publicly available. I'm expecting you already have those so I will be annoingly brief.
+Setting this up will require some knowledge of the PS3 and tools that are already publicly available. I'm expecting you already have those so I will be annoyingly brief.
 
 ### Requirements
 
@@ -191,7 +191,7 @@ Tap the CW TIO04 pin to the SB uart TX line. Also connect GND to the PS3.
 
 ### Flash the LV0 replacement and verify it works
 #### minver < 3.60
-Compile the lv0 replacement with a PS3 toolchain, encrpyt/sign it with scetool and flash it in the current flash ros region.
+Compile the lv0 replacement with a PS3 toolchain, encrypt/sign it with scetool and flash it in the current flash ros region.
 Boot the console and verify that it's actually executing, you'll see data on the SB uart asking to select which SPE to target.
 
 #### minver >= 3.60
@@ -203,24 +203,24 @@ At this point you should have both uarts and ChipWhisperer connected to your PC.
 
 ### Undervolt the CELL
 **Back up your Syscon EEPROM first**. Use the <a href="https://www.psdevwiki.com/ps3/Talk:SC_Communication#The_easy_peasy_lemon_squeasy_way_(UART)_(CXR/CXRF/SW)">appropriate script from here</a>.
-Authenticate to PS3 Syscon and downvolt your CELL.
+Authenticate to PS3 Syscon and undervolt your CELL.
 This can be done by issuing the 'w 50 XX' command where XX is the voltage setting. (You should check the [appropriate table](https://www.psdevwiki.com/ps3/index.php?title=Voltage_Modification) according to your syscon).
 The point here is to find the minimum value at which the PS3 still boots. You'll have to find it yourself because each console is different and will tolerate different voltages. The voltage is good if lv0 boots, but lv1 does not.
 You should also issue the 'w 20 FF' command which disables syscon nvm checksum. This way you don't have to patch it everytime you make a change.
 To restore default CELL voltage use 'w 50 FF'.
 
-Note: above syscon commands are specifically for a Sherwood syscon. The attack should work on every PS3 model but has been tested only on Sherwood, so if you happen to have a console with Mullion you should do your research and issue the appropriate commands instead. Voltage offset's table also changes!
+Note: above syscon commands are specifically for a Sherwood syscon. The attack should work on every PS3 model but has been tested only on Sherwood, so if you happen to have a console with Mullion you should do your research and issue the appropriate commands instead. Voltage offset table also changes!
 
 ### Run the glitch
-When you found your ideal glitch voltage boot the PS3 and from the SB uart select a SPE number. That will be the target for the glitch.  
+Once you've found your ideal glitch voltage boot the PS3 and from the SB uart select a SPE number. That will be the target for the glitch.  
 Close your SB terminal emulator and launch the python script.
-The "--repeat" parameter is the only meaningfull one, it sets the lenght/strength  of the crowbar pulse.
-I found that values between 150 and 200 yields good results but it really depends on numerous factors as: the SPE number, your CELL architecture and where you soldered the glitch wire.
+The "--repeat" parameter is the only meaningful one; it sets the length/strength of the crowbar pulse.
+I found that values between 150 and 200 yields good results but it really depends on numerous factors such as: the SPE number, your CELL architecture and where you soldered the glitch wire.
 The glitch pulse doesn't reach each SPE circuitry with the same strength, so you'll get different responses to the glitch from each of them.
 
 The script should handle if the SB uart dies or the console crashes but that's not guaranteed everytime.
 If that happens, powercycle your PS3 and try again. Also try different SPEs.
-In my tests I got good repeatability, so if everyting was setup properly the exploit should succeed very soon.
+In my tests I got good repeatability, so if everything was setup properly the exploit should succeed very soon.
 
 # Credits
 
