@@ -49,7 +49,7 @@ That's great, but hackers want keys...
 ## A glitching journey
 
 For quite some time we have wondered about the possibility of glitching the processor during the isolation load phase to see if we could somehow extract such juicy material.
-Glitching the CPU clock was out of scope, too many difficulties involved, and I don't have the adeguate equipement. Voltage glitching seemed a much more feasible approach.
+Glitching the CPU clock was out of scope, too many difficulties involved, and I don't have the adequate equipment. Voltage glitching seemed a much more feasible approach.
 
 So I started experimenting. Wired up a Chip whisperer lite I had laying around directly on the VCC side of capacitors under the Cell.
 Many obstacles came to my mind such as: how the hell I'm gonna glitch a CPU running at 3.2Ghz? How to make the glitch land on the isolation load function without messing up all the other logic inside the CPU? Glitching a simple microcontroller is one thing, glitching a full grown 9 cores beast is another one.
