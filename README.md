@@ -224,4 +224,5 @@ In my tests I got good repeatability, so if everyting was setup properly the exp
 
 # Credits
 
-A huge thank-you goes out to all the friends whose invaluable contributions made this project possible. This marks the end of the PS3 era for me — a long journey that began 15 years ago.  Special shoutouts to Zecoxao, MikeM64, Flatz, Naerwhert, Kafuu, John Doe, and everyone else I was lucky enough to share this passion with.
+A huge thank-you goes out to all the friends whose invaluable contributions made this project possible. This marks the end of the PS3 era for me — a long journey that began 15 years ago.  
+Special shoutouts to Zecoxao, MikeM64, Flatz, Naerwhert, Kafuu, John Doe, and everyone else I was lucky enough to share this passion with.
