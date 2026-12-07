@@ -191,30 +191,32 @@ Tap the CW TIO04 pin to the SB uart TX line. Also connect GND to the PS3.
 
 ### Flash the LV0 replacement and verify it works
 #### minver < 3.60
-Compile the lv0 replacement, encrpyt/sign it with scetool and flash it.
-Boot the console and verify that it's actually executing, you'll see data on the SB uart.
+Compile the lv0 replacement with a PS3 toolchain, encrpyt/sign it with scetool and flash it in the current flash ros region.
+Boot the console and verify that it's actually executing, you'll see data on the SB uart asking to select which SPE to target.
 
 #### minver >= 3.60
 If you have a metldr.2 console, you can't sign your own lv0. In that case a different approach is used.
-You need to install BadWDSD modchip and from the xmb flash the stageX.self provided. (do not install qcfw!).
+You need to install BadWDSD modchip and from the xmb flash the precompiled stageX provided. (do not install qcfw!). Check BadWDSD documentation on how to do that.
 Once done, the modchip will boot the exploit code instead of lv0. Every other step is basically the same.
 
 At this point you should have both uarts and ChipWhisperer connected to your PC.
 
 ### Undervolt the CELL
-**Back up your Syscon EEPROM first**. Use the <a href="https://www.psdevwiki.com/ps3/Talk:SC_Communication#The_easy_peasy_lemon_squeasy_way_(UART)_(CXR/CXRF/SW)">appropriate script from here</a>.
+**Back up your Syscon EEPROM first**. Use the <a href="https://www.psdevwiki.com/ps3/Talk:SC_Communication#The_easy_peasy_lemon_squeasy_way_(UART)_(CXR/CXRF/SW)">appropriate script from here</a>.
 Authenticate to PS3 Syscon and downvolt your CELL.
 This can be done by issuing the 'w 50 XX' command where XX is the voltage setting. (You should check the [appropriate table](https://www.psdevwiki.com/ps3/index.php?title=Voltage_Modification) according to your syscon).
 The point here is to find the minimum value at which the PS3 still boots. You'll have to find it yourself because each console is different and will tolerate different voltages. The voltage is good if lv0 boots, but lv1 does not.
 You should also issue the 'w 20 FF' command which disables syscon nvm checksum. This way you don't have to patch it everytime you make a change.
 To restore default CELL voltage use 'w 50 FF'.
 
+Note: above syscon commands are specifically for a Sherwood syscon. The attack should work on every PS3 model but has been tested only on Sherwood, so if you happen to have a console with Mullion you should do your research and issue the appropriate commands instead. Voltage offset's table also changes!
+
 ### Run the glitch
 When you found your ideal glitch voltage boot the PS3 and from the SB uart select a SPE number. That will be the target for the glitch.  
 Close your SB terminal emulator and launch the python script.
-The "--repeat" parameter is the only meaningfull one, it sets the lenght of the crowbar pulse.
+The "--repeat" parameter is the only meaningfull one, it sets the lenght/strength  of the crowbar pulse.
 I found that values between 150 and 200 yields good results but it really depends on numerous factors as: the SPE number, your CELL architecture and where you soldered the glitch wire.
-The glitch pulse doesn't reach each SPE circuitry with the same strength so you'll find different responses to the glitch from each of them.
+The glitch pulse doesn't reach each SPE circuitry with the same strength, so you'll get different responses to the glitch from each of them.
 
 The script should handle if the SB uart dies or the console crashes but that's not guaranteed everytime.
 If that happens, powercycle your PS3 and try again. Also try different SPEs.
@@ -222,4 +224,4 @@ In my tests I got good repeatability, so if everyting was setup properly the exp
 
 # Credits
 
-A huge thank-you goes out to all the friends whose invaluable contributions made this project possible. This marks the end of the PS3 era for me — a long journey that began 15 years ago. Special shoutouts to Zecoxao, MikeM64, Flatz, Naerwhert, Kafuu, John Doe, and everyone else I was lucky enough to share this passion with.
+A huge thank-you goes out to all the friends whose invaluable contributions made this project possible. This marks the end of the PS3 era for me — a long journey that began 15 years ago.  Special shoutouts to Zecoxao, MikeM64, Flatz, Naerwhert, Kafuu, John Doe, and everyone else I was lucky enough to share this passion with.
