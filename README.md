@@ -51,12 +51,12 @@ That's great, but hackers want keys...
 For quite some time we have wondered about the possibility of glitching the processor during the isolation load phase to see if we could somehow extract such juicy material.
 Glitching the CPU clock was out of scope, too many difficulties involved, and I don't have the adequate equipment. Voltage glitching seemed a much more feasible approach.
 
-So I started experimenting. Wired up a Chip whisperer lite I had laying around directly on the VCC side of capacitors under the Cell.
+So I started experimenting. Wired up a ChipWhisperer Lite I had laying around directly on the VCC side of capacitors under the Cell.
 Many obstacles came to my mind such as: how the hell I'm gonna glitch a CPU running at 3.2Ghz? How to make the glitch land on the isolation load function without messing up all the other logic inside the CPU? Glitching a simple microcontroller is one thing, glitching a full grown 9 cores beast is another one.
 
 <img src="images/CW-wiredup.jpeg" width=300>
 
-Luckily, knowledge from the past came in handy. Cell processor doesn't start at 3.2Ghz at boot. Its default reference clock is 400Mhz which gets later multiplied by PLL during lv0 execution, and guess what? Since lv0ldr was dumped more than a decaded ago, we can already encrypt and sign our custom lv0 code.
+Luckily, knowledge from the past came in handy. Cell processor doesn't start at 3.2Ghz at boot. Its default reference clock is 400Mhz which gets later multiplied by PLL during lv0 execution, and guess what? Since lv0ldr was dumped more than a decade ago, we can already encrypt and sign our custom lv0 code.
 
 But the CELL has big fat capacitors all around. They would fight like hell to keep the VCC line stable, the glitch definitely will not reach the CPU internal logic.
 Luckily some amazing ppl have reverse engineered the PS3 Syscon and discovered that the CPU can actually be overvolted / undervolted easily.
