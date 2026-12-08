@@ -23,7 +23,7 @@ Each Cell chip has its own per-console rootkey which is embedded in the fuses, f
 
 ## Once upon a time...
 
-Both binaries have been hacked many years ago (2012 and before) exposing the secrets they hold, encryption keys that eventually have lead to the complete and permanent compromise of the PS3 architecture.
+Both binaries have been hacked many years ago (2012 and before) exposing the secrets they hold, encryption keys that eventually have led to the complete and permanent compromise of the PS3 architecture.
 For 14 years hackers have wondered about how isolated binaries were actually decrypted and loaded into the SPU... until now.
 
 Recently someone discovered that each SPE has a small 0x400 bytes maskrom embedded in its circuitry, and took the effort to use a SEM to image it and extract its content, gifting it to the public.
@@ -132,7 +132,7 @@ Normally, the loop at 0x114 copies the binary header from 0x3ffc0 to 0x400, 0x10
 
 Somehow the r88 register was zeroed by the glitch, leading to an infinite loop of copies of the rom from 0x0 to 0x440.
 At some point, when the loop reaches 0x3ffff, it wraps around at 0x0 (memory is a donut right?) eventually overwriting itself at 0x114, leading to another infinite loop doing nothing.
-Experimentation in SPU emulator lead to the same conclusion.
+Experimentation in SPU emulator led to the same conclusion.
 
 ![0x114_gdb](images/0x114_gdb.png)
 
